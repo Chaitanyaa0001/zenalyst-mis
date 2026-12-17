@@ -13,7 +13,10 @@ __pycache__/
 *.sqlite3
 *.sqlite-wal
 *.sqlite-shm
-output/
+/output/*
+!/output/matches.csv
+!/output/exceptions.csv
+!/output/mis_summary.json
 .pytest_cache/
 /data/
 /dashboard/dashboard_data.json

@@ -1,0 +1,21 @@
+source,record_id,exception_type,note
+bank,T26071700170,unmatched,Bank charge not booked in Tally
+bank,T26081200447,unmatched,Bank charge not booked in Tally
+bank,T26082100562,unmatched,No corresponding Tally voucher found for Rs 88021.11
+tally,PMT-1841,duplicate,"Duplicate voucher with the same date, party, narration, and amount"
+tally,PMT-1888,amount_mismatch,"Voucher says 105686.66, bank paid 105668.66"
+tally,PMT-2043,unmatched,No corresponding bank statement line was found
+tally,PMT-2325,duplicate,"Duplicate voucher with the same date, party, narration, and amount"
+tally,PMT-2361,unmatched,No corresponding bank statement line was found
+tally,PMT-2383,unmatched,No corresponding bank statement line was found
+tally,PMT-2399,unmatched,No corresponding bank statement line was found
+tally,PMT-2401,unmatched,No corresponding bank statement line was found
+tally,RCT-0424,amount_mismatch,Bank credit is Rs 23.60 less than the voucher: customer's bank deducted charges
+tally,RCT-0433,amount_mismatch,Bank credit is Rs 17.70 less than the voucher: customer's bank deducted charges
+tally,RCT-0484,amount_mismatch,"Combined vouchers total Rs 515,650.86; bank line T26081700479 is Rs 515,639.06. Verify the difference before allocating it."
+tally,RCT-0485,amount_mismatch,"Combined vouchers total Rs 515,650.86; bank line T26081700479 is Rs 515,639.06. Verify the difference before allocating it."
+tally,RCT-0497,unmatched,No corresponding bank statement line was found
+tally,RCT-0530,amount_mismatch,Bank credit is Rs 29.50 less than the voucher: customer's bank deducted charges
+tally,RCT-0542,amount_mismatch,"Combined vouchers total Rs 1,131,252.06; bank line T26091400789 is Rs 1,131,222.56. Verify the difference before allocating it."
+tally,RCT-0543,amount_mismatch,"Combined vouchers total Rs 1,131,252.06; bank line T26091400789 is Rs 1,131,222.56. Verify the difference before allocating it."
+tally,RCT-0578,unmatched,No corresponding bank statement line was found
