@@ -1,35 +1,48 @@
 # Design note
 
-SQLite keeps one row per source ID in each of `sap_invoices`,
-`tally_vouchers`, and `bank_lines`. `raw_source_records` keeps the original
-CSV fields as JSON by source and ID. The import upserts both layers within one
-transaction, normalizes dates to ISO text and amounts to integer paise, and
-validates the bank balance chain in statement order. When provided,
-`opening_balances` stores the starting bank and book balances.
+## SQLite schema
 
-`parties` uses the SAP customer or vendor ID. Vouchers and bank lines can
-reference a party after alias resolution. `party_aliases` and `tds_rates`
-store mapping decisions and evidence. `match_links` records each distinct
-SAP–Tally or Tally–bank pair with a group ID, reason and confidence. A voucher
-and its links share a group ID, following the July key's convention for
-multiple vouchers clearing through one bank line. The application supplies
-the typed endpoints. `match_allocations` records the cash allocated per
-invoice and voucher, supporting partial payments and MIS cutoffs.
-`exceptions` allows one flag per source record.
+`sap_invoices`, `tally_vouchers`, and `bank_lines` are keyed by SAP document
+number, Tally voucher number, and bank transaction ID. `raw_source_records`
+keeps the original CSV fields as JSON, keyed by source and ID. A single
+import transaction upserts both layers, keeping repeated imports from
+creating duplicate rows. Dates use ISO text and amounts use integer paise.
+The importer checks the running bank balance in statement order and uses
+the opening balance from `opening_balances` when supplied.
 
-Primary keys support lookups and idempotent import. Posting-date and
-party/date indexes support monthly reporting and party-scoped searches.
-Bank reference and statement-order indexes support transaction lookup and
-statement traversal. Bank and Tally amount/date expression indexes support
-SQL candidate lookups where used. The current matchers also build party
-buckets in memory. Match group and endpoint indexes support reconciliation
-traces and checking whether a source record has a link.
+`parties` stores canonical SAP customer and vendor IDs. Invoices reference a
+party, while vouchers and bank rows can have a nullable party ID.
+`party_aliases` stores name-resolution decisions and `tds_rates` stores
+party-specific rates and evidence.
 
-For 50 clients at 1 million transactions each per month, use PostgreSQL
-with tenant IDs in keys and access policies. Partition high-volume tables by
-period, add tenant-scoped indexes, and bulk-load into staging before upserts.
-Run workers by tenant and date window, carrying forward open items and
-cross-window candidates. Replace whole-history scans with indexed candidate
-queries and bounded searches for combined payments. Publish reports only
-after a reconciliation job completes, and track import versions, candidate
-counts and review rates to diagnose slow jobs and changes in accuracy.
+`match_links` holds a unique row per SAP–Tally or Tally–bank pair, with a
+voucher-based group ID, match type, confidence and reason. Follow the
+voucher ID across both types of link to trace an invoice to the bank.
+`match_allocations` uses invoice and voucher foreign keys and stores applied
+cash per pair for partial payments and month-end cutoffs. `exceptions`
+uses a composite key of source and record ID to allow one flag per record.
+
+## Indexes and their purpose
+
+- Primary keys support source-ID lookups and idempotent upserts.
+- SAP, Tally and bank date indexes support period queries. SAP and Tally
+  party/date indexes support party-scoped date lookups.
+- Bank reference and statement-order indexes support reference lookup and
+  ordered balance checks. Tally and bank amount/date expression indexes
+  support SQL candidate lookups. The current matchers group candidates in
+  Python.
+- Match group and endpoint indexes support tracing links and finding records
+  with no counterpart.
+
+## Scaling to 50 clients
+
+At 10 lakh transactions per client per month (50 million total), move to
+PostgreSQL. Include a tenant ID in source keys, foreign keys and lookup indexes,
+and enforce tenant isolation with row-level security. Partition high-volume
+tables by accounting month and bulk-load into staging before upserting.
+Process tenant and period jobs independently, carrying open invoices and
+nearby payment candidates across period boundaries. Use indexed searches by
+tenant, party, direction, amount and date, and cap combination searches.
+Version each import and publish reports after a successful run so retries
+preserve a consistent report. Track candidate counts, runtime and review
+rates to identify bottlenecks and changes in match quality.
