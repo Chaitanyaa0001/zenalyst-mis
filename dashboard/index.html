@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mini MIS Dashboard</title>
+    <style>
+      :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172033; background: #f4f6fb; }
+      body { margin: 0; }
+      main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 48px; }
+      header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+      h1 { margin: 0; font-size: 1.8rem; }
+      h2 { margin: 28px 0 12px; font-size: 1.15rem; }
+      select { padding: 9px 12px; border: 1px solid #cbd3e1; border-radius: 8px; background: white; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 20px; }
+      .card, section { background: white; border: 1px solid #e3e8f1; border-radius: 12px; }
+      .card { padding: 16px; }
+      .label { display: block; color: #61708a; font-size: .85rem; }
+      .value { display: block; margin-top: 8px; font-size: 1.25rem; font-weight: 650; }
+      section { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { padding: 11px 13px; border-bottom: 1px solid #edf0f5; text-align: left; white-space: nowrap; }
+      th { color: #61708a; font-size: .8rem; font-weight: 600; }
+      tr:last-child td { border-bottom: 0; }
+      .vendors { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; padding: 14px; }
+      .vendor { padding: 10px; background: #f7f8fb; border-radius: 8px; }
+      .error { padding: 16px; color: #9c2525; background: #fff0f0; border-radius: 8px; }
+      @media (max-width: 600px) { main { padding: 20px 12px; } th, td { padding: 9px; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Mini MIS Dashboard</h1>
+        <label>Reporting month <select id="month" aria-label="Reporting month"></select></label>
+      </header>
+      <p id="status" role="status">Loading report data…</p>
+      <div id="report" hidden>
+        <div id="kpis" class="grid"></div>
+        <h2>Top 5 vendors</h2>
+        <section><div id="vendors" class="vendors"></div></section>
+        <h2>Monthly trend</h2>
+        <section><table><thead id="trend-head"></thead><tbody id="trend"></tbody></table></section>
+        <h2>Exceptions for selected month</h2>
+        <section><table><thead><tr><th>Source</th><th>Record</th><th>Type</th><th>Note</th></tr></thead><tbody id="exceptions"></tbody></table></section>
+      </div>
+    </main>
+    <script id="report-data" type="application/json"><!-- REPORT_DATA --></script>
+    <script>
+      const monthSelect = document.querySelector("#month");
+      const status = document.querySelector("#status");
+      const report = document.querySelector("#report");
+      const dollars = new Intl.NumberFormat("en-IN", {
+        style: "currency", currency: "INR", minimumFractionDigits: 2
+      });
+      const metrics = [
+        ["revenue", "Revenue"],
+        ["expenses", "Expenses"],
+        ["net_cash_flow", "Net cash flow"],
+        ["closing_bank_balance", "Closing bank balance"],
+        ["receivables_outstanding", "Receivables outstanding"],
+        ["payables_outstanding", "Payables outstanding"],
+        ["unreconciled_count", "Unreconciled bank lines"],
+        ["unreconciled_amount", "Unreconciled amount"]
+      ];
+
+      function cell(tag, text) {
+        const element = document.createElement(tag);
+        element.textContent = text;
+        return element;
+      }
+
+      function render(data) {
+        const selectedMonth = monthSelect.value;
+        const selected = data.summary[selectedMonth];
+        document.querySelector("#kpis").replaceChildren(
+          ...metrics.map(([key, label]) => {
+            const card = document.createElement("div");
+            card.className = "card";
+            const labelElement = cell("span", label);
+            labelElement.className = "label";
+            card.append(labelElement);
+            const value = cell(
+              "span",
+              key === "unreconciled_count" ? String(selected[key]) : dollars.format(selected[key])
+            );
+            value.className = "value";
+            card.append(value);
+            return card;
+          })
+        );
+
+        const vendors = document.querySelector("#vendors");
+        vendors.replaceChildren();
+        selected.top_5_vendors.forEach((vendor, index) => {
+          const item = document.createElement("div");
+          item.className = "vendor";
+          item.textContent = `${index + 1}. ${vendor.vendor} — ${dollars.format(vendor.net_amount)}`;
+          vendors.append(item);
+        });
+
+        const months = Object.keys(data.summary).sort();
+        const trendHead = document.querySelector("#trend-head");
+        const headerRow = document.createElement("tr");
+        for (const heading of ["Month", "Revenue", "Expenses", "Net cash flow", "Closing bank balance"]) {
+          headerRow.append(cell("th", heading));
+        }
+        trendHead.replaceChildren(headerRow);
+        const trend = document.querySelector("#trend");
+        trend.replaceChildren();
+        for (const month of months) {
+          const summary = data.summary[month];
+          const row = document.createElement("tr");
+          row.append(cell("td", month));
+          row.append(cell("td", dollars.format(summary.revenue)));
+          row.append(cell("td", dollars.format(summary.expenses)));
+          row.append(cell("td", dollars.format(summary.net_cash_flow)));
+          row.append(cell("td", dollars.format(summary.closing_bank_balance)));
+          trend.append(row);
+        }
+
+        const exceptions = document.querySelector("#exceptions");
+        exceptions.replaceChildren();
+        const monthExceptions = data.exceptions.filter(
+          item => item.txn_date.startsWith(selectedMonth)
+        );
+        for (const item of monthExceptions) {
+          const row = document.createElement("tr");
+          row.append(cell("td", item.source));
+          row.append(cell("td", item.record_id));
+          row.append(cell("td", item.exception_type));
+          row.append(cell("td", item.note));
+          exceptions.append(row);
+        }
+        if (monthExceptions.length === 0) {
+          const row = document.createElement("tr");
+          const empty = cell("td", "No exceptions for this month");
+          empty.colSpan = 4;
+          row.append(empty);
+          exceptions.append(row);
+        }
+      }
+
+      async function loadReport() {
+        const embedded = document.querySelector("#report-data").textContent.trim();
+        if (embedded.startsWith("{")) return JSON.parse(embedded);
+        const response = await fetch("../output/dashboard_data.json");
+          if (!response.ok) throw new Error(`Could not load report data (${response.status})`);
+          return response.json();
+      }
+
+      loadReport()
+        .then(data => {
+          const months = Object.keys(data.summary).sort();
+          if (months.length === 0) throw new Error("No monthly MIS data was exported");
+          for (const month of months) {
+            const option = cell("option", month);
+            option.value = month;
+            monthSelect.append(option);
+          }
+          monthSelect.addEventListener("change", () => render(data));
+          render(data);
+          report.hidden = false;
+          status.textContent = `${data.match_count} reconciliation links loaded`;
+        })
+        .catch(error => {
+          status.className = "error";
+          status.textContent = error.message;
+        });
+    </script>
+  </body>
+</html>
