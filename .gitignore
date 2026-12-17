@@ -14,6 +14,7 @@ __pycache__/
 *.sqlite-wal
 *.sqlite-shm
 /output/*
+/reviewer-output/
 !/output/matches.csv
 !/output/exceptions.csv
 !/output/mis_summary.json

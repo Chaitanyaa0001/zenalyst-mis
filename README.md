@@ -4,37 +4,53 @@ The pipeline imports SAP invoices, Tally vouchers, and bank statement lines
 into SQLite, resolves party aliases, matches records, classifies exceptions,
 calculates monthly MIS, and exports assessment files.
 
-## Run
+## Reviewer quick start
 
-Use Python 3.10+ and run from the repository root. The application uses
-only the Python standard library. Put the supplied CSVs in the input folder
-and optionally include `opening_balances.json` for opening-balance validation.
+1. Clone or download this repository and open a terminal at its root,
+   where the `run` file is located. Use Python 3.10 or later. The pipeline
+   runs with the Python standard library.
+2. Use the assessment data folder containing `sap_invoices.csv`,
+   `tally_vouchers.csv`, and `bank_statement.csv`. An
+   `opening_balances.json` file in the same folder is optional.
+3. Run the command below, replacing the example path with the folder
+   containing those CSVs. Use a fresh output directory for each different
+   dataset. Paths with spaces work when quoted.
 
 ```bash
-./run --input data/Zenalyst_MIS_Assignment_Data --output output
+./run --input "/path/to/assessment-data" --output reviewer-output
 ```
 
-The command is repeatable. Source IDs are upserted, then reconciliation links
-and exceptions are rebuilt from the imported records. It creates:
+On Windows, run the same entry point with the Python launcher:
 
-- `output/mis.sqlite`
-- `output/matches.csv`
-- `output/exceptions.csv`
-- `output/mis_summary.json`
-- `output/dashboard_data.json`
-- `output/dashboard.html`
+```powershell
+py -3 run --input "C:\path\to\assessment-data" --output reviewer-output
+```
 
-## Dashboard
+## Verify the results
 
-Open `dashboard.html` from the output folder in a browser. It embeds the
-same MIS and exception data as the exports and works offline. Change the
-reporting month to update the figures, vendor list, and exceptions. The trend
-shows all exported months. Rerun the command to refresh the dashboard.
+- Inspect `reviewer-output/matches.csv` for reconciliation links and reasons,
+  `reviewer-output/exceptions.csv` for flagged records, and
+  `reviewer-output/mis_summary.json` for the figures by month.
+- Open `reviewer-output/dashboard.html` in a browser. Select a reporting
+  month and compare its metrics and vendor list with that month's JSON
+  entry. The dashboard works offline and also shows the month's exceptions
+  and a trend across all exported months.
+- Rerun the same command with the same input and output paths. Source IDs
+  are upserted in `reviewer-output/mis.sqlite`, and the three scored exports
+  should be identical. The run also writes `dashboard_data.json` alongside
+  the HTML.
+
+The submitted July–September exports are in `output/`. With the supplied
+July–September pack, the command reports three MIS periods, 823 SAP-to-Tally
+links, 1,002 Tally-to-bank links, and 20 exceptions. Counts depend on the input
+data.
 
 ## Tests
 
-Put the supplied pack in `data/Zenalyst_MIS_Assignment_Data/` and the
-July key in `data/answer_key_july/`.
+To run the full test suite, put the supplied July–September pack in
+`data/Zenalyst_MIS_Assignment_Data/` and the July key in
+`data/answer_key_july/`. Use the original supplied pack for these tests
+because some assertions use its exact row counts.
 
 ```bash
 python3 -m pip install -r requirements.txt
